@@ -1,1 +1,1 @@
-namespace SO4KoreanPatcher { internal static class BuildInfo { internal const string DataHash = "034294b313062ebc7ec9f3704c94c4a5524276b75cb4df399acd80c8ea30310d", Id = "066f9342bf4f3a16713e01c5", Version = "v261115"; } }
+namespace SO4KoreanPatcher { internal static class BuildInfo { internal const string DataHash = "cb33e43311b37d02adcbf6fbfe747ba5b7f84cf8c20f6c5535090a28ead465a5", Id = "270efc0865723a6db1baed2a", Version = "v261212"; } }

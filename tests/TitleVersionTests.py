@@ -18,6 +18,16 @@ def load(path):
     return json.loads(path.read_text('utf-8-sig'))
 
 
+# 게임 폴더 경로는 정해져 있고 이용자가 바꿀 수 있는 것은 드라이브뿐이라, C부터 드라이브를 차례로 찾는다.
+def find_game():
+    for letter in 'CDEFGHIJKLMNOPQRSTUVWXYZ':
+        game = Path(letter+r':\SteamLibrary\steamapps\common\STAR OCEAN - THE LAST HOPE - 4K & Full HD Remaster')
+        try:
+            if (game/'StarOceanTheLastHope.exe').is_file(): return game
+        except OSError: pass
+    raise SystemExit('Steam 게임 폴더를 찾지 못했습니다.')
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('project',type=Path)
@@ -38,7 +48,7 @@ def main():
     for path,digest in before['xbox'].items(): assert sha((project/path).read_bytes())==digest
     for path,digest in before['readmes'].items(): assert sha(Path(path).read_bytes())==digest
 
-    data = (project/'bin/Release/SO4KoreanPatch.data').read_bytes()
+    data = (project/'bin/Release/Assets/SO4KoreanPatch.data').read_bytes()
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         built = json.loads(archive.read('manifest.json'))
         assert built['version']==info['version'] and built['operations']==plan['operations']
@@ -51,10 +61,10 @@ def main():
     assert sha(data) in generated and built['version'] in generated and built['buildId'] in generated
     release = project/'bin'/('SO4KoreanPatcher.Xdelta-'+built['version']+'.zip')
     with zipfile.ZipFile(release) as archive:
-        assert archive.read('SO4KoreanPatch.data')==data
+        assert archive.read('Assets/SO4KoreanPatch.data')==data
         assert archive.read('SO4KoreanPatcher.exe')==(project/'bin/Release/SO4KoreanPatcher.exe').read_bytes()
         for path,digest in before['xbox'].items():
-            assert sha(archive.read(path.replace('\\','/').removeprefix('Assets/')))==digest
+            assert sha(archive.read(path.replace('\\','/').replace('Assets/Xbox360/tools/','Assets/Tools/')))==digest
 
     # Decode the actual packaged delta, rather than checking only a saved preview.
     packaged_delta, decoded = work/'packaged-title.xdelta',work/'packaged-title.bin'
@@ -94,10 +104,10 @@ def main():
             else: title['author']='other author'
             path.write_text(json.dumps(title),'utf-8')
         result = subprocess.run([str(project/'obj/BuildPackage.exe'),'data',str(fixture)],capture_output=True,env=environment)
-        assert result.returncode==1 and not (fixture/'bin/Release/SO4KoreanPatch.data').exists()
+        assert result.returncode==1 and not (fixture/'bin/Release/Assets/SO4KoreanPatch.data').exists()
         rejected.append(label)
 
-    game = Path(r'D:\SteamLibrary\steamapps\common\STAR OCEAN - THE LAST HOPE - 4K & Full HD Remaster')
+    game = find_game()
     journal = load(game/'SO4KoreanPatch.install.json')
     installed_title = next(op for op in journal['operations'] if op['label']=='0015.pkg')
     with (game/installed_title['targetFile']).open('rb') as stream:

@@ -1,1 +1,1 @@
-namespace SO4KoreanPatcher { internal static class XboxBuildInfo { internal const string ManifestHash = "3ebc3f23f0f1f769091282486c8350653d75a85948f63a7715c51dd294506c32"; } }
+namespace SO4KoreanPatcher { internal static class XboxBuildInfo { internal const string ManifestHash = "0c64d1b85efcd8c5da1ef0125f06bfb81face0793d8db64b6976c60f4ee6e725"; } }

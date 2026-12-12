@@ -65,7 +65,7 @@ internal static class BuildPackage
   plan.steamCheats=Storage.Json<SteamCheatCatalog>(File.ReadAllText(cheatsFile));
   Storage.Require(plan.steamCheats.schema==1&&plan.steamCheats.baseHash==plan.exeHash&&plan.steamCheats.length>0&&plan.steamCheats.length<=128*1024*1024&&plan.steamCheats.variants.Length==8&&plan.steamCheats.variants.Select(v=>v.mask).OrderBy(x=>x).SequenceEqual(Enumerable.Range(0,8)),"Steam 치트 기준본이 다릅니다.");
   plan.buildId=Storage.Hash(Storage.Utf8.GetBytes(plan.version+plan.nativeHash+string.Concat(plan.operations.Select(o=>o.deltaHash))+Storage.Json(plan.steamCheats))).Substring(0,24);
-  string release=Path.Combine(project,"bin/Release");Directory.CreateDirectory(release);string file=Path.Combine(release,"SO4KoreanPatch.data"),temp=file+".tmp";if(File.Exists(temp))File.Delete(temp);
+  string release=Path.Combine(project,"bin/Release");Directory.CreateDirectory(Path.Combine(release,"Assets"));string file=Path.Combine(release,"Assets/SO4KoreanPatch.data"),temp=file+".tmp";if(File.Exists(temp))File.Delete(temp);
   using(var zip=ZipFile.Open(temp,ZipArchiveMode.Create))
   {
    using(var s=zip.CreateEntry("manifest.json",CompressionLevel.Optimal).Open()){var b=Storage.Utf8.GetBytes(Storage.Json(plan));s.Write(b,0,b.Length);}
@@ -80,10 +80,19 @@ internal static class BuildPackage
   }
   if(File.Exists(file))File.Delete(file);File.Move(temp,file);
   File.WriteAllText(Path.Combine(project,"src/Generated/BuildInfo.cs"),"namespace SO4KoreanPatcher { internal static class BuildInfo { internal const string DataHash = \""+Storage.HashFile(file)+"\", Id = \""+plan.buildId+"\", Version = \""+plan.version+"\"; } }",Storage.Utf8);
-  foreach(string name in new[]{"README.md","LICENSE"}){string target=Path.Combine(release,name);if(name=="README.md"&&File.Exists(target))continue;CopyUnchangedAware(Path.Combine(project,name),target);}
-  foreach(string folder in new[]{"docs","samples"})if(Directory.Exists(Path.Combine(project,folder)))foreach(string path in Directory.GetFiles(Path.Combine(project,folder),"*",SearchOption.AllDirectories)){string dest=Path.Combine(release,path.Substring(project.Length+1));Directory.CreateDirectory(Path.GetDirectoryName(dest));CopyUnchangedAware(path,dest);}
+  // 배포 폴더는 기존 패처와 같게 루트에 실행 파일과 사용방법.txt, 하위 폴더는 Assets와 docs만 둔다(md 파일 없음).
+  RemoveLegacyRelease(release);
+  CopyUnchangedAware(Path.Combine(project,"사용방법.txt"),Path.Combine(release,"사용방법.txt"));
+  Directory.CreateDirectory(Path.Combine(release,"docs"));CopyUnchangedAware(Path.Combine(project,"LICENSE"),Path.Combine(release,"docs/LICENSE.txt"));
+  foreach(string path in Directory.GetFiles(Path.Combine(project,"docs"),"*.txt",SearchOption.TopDirectoryOnly))CopyUnchangedAware(path,Path.Combine(release,"docs",Path.GetFileName(path)));
   File.WriteAllText(Path.Combine(release,"SO4KoreanPatcher.exe.config"),"<?xml version=\"1.0\"?><configuration><startup><supportedRuntime version=\"v4.0\" sku=\".NETFramework,Version=v4.8\"/></startup><runtime><AppContextSwitchOverrides value=\"Switch.System.IO.UseLegacyPathHandling=false;Switch.System.IO.BlockLongPaths=false\"/></runtime></configuration>",Storage.Utf8);
   Console.WriteLine("Built patch data "+plan.version+" "+new FileInfo(file).Length+" bytes");
+ }
+ // 예전 배포 구조에서 남은 파일만 정확한 이름으로 지운다.
+ static void RemoveLegacyRelease(string release)
+ {
+  foreach(string name in new[]{"README.md","LICENSE","SO4KoreanPatch.data","docs/Xbox360.md"}){string path=Path.Combine(release,name);if(File.Exists(path)){File.SetAttributes(path,FileAttributes.Normal);File.Delete(path);}}
+  foreach(string name in new[]{"samples","Xbox360"}){string path=Path.Combine(release,name);if(Directory.Exists(path)){Storage.Require((new DirectoryInfo(path).Attributes&FileAttributes.ReparsePoint)==0,"링크 폴더는 지우지 않습니다: "+path);Directory.Delete(path,true);}}
  }
  static void Release(string project)
  {
